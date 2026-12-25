@@ -45,6 +45,8 @@ FT_BEGIN_HEADER
     FT_UInt   hinting_engine;
     FT_Bool   no_stem_darkening;
     FT_Int    darken_params[8];
+    FT_Bool   emboldening;
+    FT_Int    embolden_params[8];
     FT_Int32  random_seed;
 
   } PS_DriverRec, *PS_Driver;

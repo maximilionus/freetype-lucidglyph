@@ -936,6 +936,29 @@ FT_BEGIN_HEADER
 
   /**************************************************************************
    *
+   * Using `EMBOLDENING_CONFIG_OPTION_PARAMETER_{X,Y}{1,2,3,4}` it is
+   * possible to set up the default values of the four control points that
+   * define the size-dependent font emboldening behaviour.  For more details
+   * please read the documentation of the `emboldening_parameters` property
+   * (file `ftdriver.h`), which allows the control at run-time.
+   *
+   * Do **not** undefine these macros!
+   */
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_X1   4000
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_Y1   1000
+
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_X2   8000
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_Y2    500
+
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_X3  16000
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_Y3    250
+
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_X4  32000
+#define EMBOLDENING_CONFIG_OPTION_PARAMETER_Y4      0
+
+
+  /**************************************************************************
+   *
    * `CFF_CONFIG_OPTION_OLD_ENGINE` controls whether the pre-Adobe CFF engine
    * gets compiled into FreeType.  If defined, it is possible to switch
    * between the two engines using the `hinting-engine` property of the 'cff'
@@ -1084,6 +1107,31 @@ FT_BEGIN_HEADER
     CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y3 > 500 || \
     CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y4 > 500
 #error "Invalid CFF darkening parameters!"
+#endif
+
+
+  /*
+   * Check emboldening parameters.  The checks are the same as in functions
+   * `ps_property_set' in file `ftpsprop.c' and `af_property_set' in file
+   * `afmodule.c'.
+   */
+#if EMBOLDENING_CONFIG_OPTION_PARAMETER_X1 < 0   || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_X2 < 0   || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_X3 < 0   || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_X4 < 0   || \
+                                                \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_Y1 < 0 || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_Y2 < 0 || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_Y3 < 0 || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_Y4 < 0 || \
+                                                \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_X1 >        \
+      EMBOLDENING_CONFIG_OPTION_PARAMETER_X2     || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_X2 >        \
+      EMBOLDENING_CONFIG_OPTION_PARAMETER_X3     || \
+    EMBOLDENING_CONFIG_OPTION_PARAMETER_X3 >        \
+      EMBOLDENING_CONFIG_OPTION_PARAMETER_X4
+#error "Invalid emboldening parameters!"
 #endif
 
 

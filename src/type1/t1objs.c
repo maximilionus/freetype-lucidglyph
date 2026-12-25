@@ -617,6 +617,17 @@
     driver->darken_params[6] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X4;
     driver->darken_params[7] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y4;
 
+    driver->emboldening = FALSE;
+
+    driver->embolden_params[0] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X1;
+    driver->embolden_params[1] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y1;
+    driver->embolden_params[2] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X2;
+    driver->embolden_params[3] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y2;
+    driver->embolden_params[4] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X3;
+    driver->embolden_params[5] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y3;
+    driver->embolden_params[6] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X4;
+    driver->embolden_params[7] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y4;
+
     /* compute random seed from some memory addresses */
     seed = (FT_UInt32)( (FT_Offset)(char*)&seed          ^
                         (FT_Offset)(char*)&module        ^

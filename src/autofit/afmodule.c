@@ -276,6 +276,92 @@
       return error;
     }
 
+    else if ( !ft_strcmp( property_name, "emboldening" ) )
+    {
+#ifdef FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES
+      if ( value_is_string )
+      {
+        const char*  s = (const char*)value;
+        long         n = ft_strtol( s, NULL, 10 );
+
+
+        module->emboldening = n ? TRUE : FALSE;
+      }
+      else
+#endif
+      {
+        FT_Bool*  emboldening = (FT_Bool*)value;
+
+
+        module->emboldening = *emboldening;
+      }
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening_parameters" ) )
+    {
+      FT_Int*  embolden_params;
+      FT_Int   x1, y1, x2, y2, x3, y3, x4, y4;
+
+#ifdef FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES
+      FT_Int   bp[8];
+
+
+      if ( value_is_string )
+      {
+        const char*  s = (const char*)value;
+        char*        e;
+        int          i;
+
+
+        /* eight comma-separated numbers */
+        for ( i = 0; i < 7; i++ )
+        {
+          bp[i] = (FT_Int)ft_strtol( s, &e, 10 );
+          if ( *e != ',' || s == e )
+            return FT_THROW( Invalid_Argument );
+
+          s = e + 1;
+        }
+
+        bp[7] = (FT_Int)ft_strtol( s, &e, 10 );
+        if ( !( *e == '\0' || *e == ' ' ) || s == e )
+          return FT_THROW( Invalid_Argument );
+
+        embolden_params = bp;
+      }
+      else
+#endif
+        embolden_params = (FT_Int*)value;
+
+      x1 = embolden_params[0];
+      y1 = embolden_params[1];
+      x2 = embolden_params[2];
+      y2 = embolden_params[3];
+      x3 = embolden_params[4];
+      y3 = embolden_params[5];
+      x4 = embolden_params[6];
+      y4 = embolden_params[7];
+
+      /* unlike `darkening-parameters', there is no cap on the y-values */
+      if ( x1 < 0   || x2 < 0   || x3 < 0   || x4 < 0   ||
+           y1 < 0   || y2 < 0   || y3 < 0   || y4 < 0   ||
+           x1 > x2  || x2 > x3  || x3 > x4               )
+        return FT_THROW( Invalid_Argument );
+
+      module->embolden_params[0] = x1;
+      module->embolden_params[1] = y1;
+      module->embolden_params[2] = x2;
+      module->embolden_params[3] = y2;
+      module->embolden_params[4] = x3;
+      module->embolden_params[5] = y3;
+      module->embolden_params[6] = x4;
+      module->embolden_params[7] = y4;
+
+      return error;
+    }
+
     FT_TRACE2(( "af_property_set: missing property `%s'\n",
                 property_name ));
     return FT_THROW( Missing_Property );
@@ -363,6 +449,35 @@
       return error;
     }
 
+    else if ( !ft_strcmp( property_name, "emboldening" ) )
+    {
+      FT_Bool   emboldening = module->emboldening;
+      FT_Bool*  val         = (FT_Bool*)value;
+
+
+      *val = emboldening;
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening_parameters" ) )
+    {
+      FT_Int*  embolden_params = module->embolden_params;
+      FT_Int*  val             = (FT_Int*)value;
+
+
+      val[0] = embolden_params[0];
+      val[1] = embolden_params[1];
+      val[2] = embolden_params[2];
+      val[3] = embolden_params[3];
+      val[4] = embolden_params[4];
+      val[5] = embolden_params[5];
+      val[6] = embolden_params[6];
+      val[7] = embolden_params[7];
+
+      return error;
+    }
+
     FT_TRACE2(( "af_property_get: missing property `%s'\n",
                 property_name ));
     return FT_THROW( Missing_Property );
@@ -402,6 +517,7 @@
     module->fallback_style    = AF_STYLE_FALLBACK;
     module->default_script    = AF_SCRIPT_DEFAULT;
     module->no_stem_darkening = TRUE;
+    module->emboldening       = FALSE;
 
     module->darken_params[0]  = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X1;
     module->darken_params[1]  = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1;
@@ -411,6 +527,15 @@
     module->darken_params[5]  = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y3;
     module->darken_params[6]  = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X4;
     module->darken_params[7]  = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y4;
+
+    module->embolden_params[0] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X1;
+    module->embolden_params[1] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y1;
+    module->embolden_params[2] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X2;
+    module->embolden_params[3] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y2;
+    module->embolden_params[4] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X3;
+    module->embolden_params[5] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y3;
+    module->embolden_params[6] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X4;
+    module->embolden_params[7] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y4;
 
 #if defined( FT_CONFIG_OPTION_USE_HARFBUZZ )         && \
     defined( FT_CONFIG_OPTION_USE_HARFBUZZ_DYNAMIC )

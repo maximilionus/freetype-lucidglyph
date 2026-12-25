@@ -23,6 +23,7 @@
 #include "afmodule.h"
 
 #include <freetype/internal/ftcalc.h>
+#include <freetype/internal/ftpsprop.h>
 
 
   /* Initialize glyph loader. */
@@ -86,12 +87,14 @@
   static FT_Error
   af_loader_embolden_glyph_in_slot( AF_Loader        loader,
                                     FT_Face          face,
-                                    AF_StyleMetrics  style_metrics )
+                                    AF_StyleMetrics  style_metrics,
+                                    FT_Bool          do_darkening )
   {
     FT_Error  error = FT_Err_Ok;
 
     FT_GlyphSlot           slot    = face->glyph;
     AF_FaceGlobals         globals = loader->globals;
+    AF_Module              module  = loader->globals->module;
     AF_WritingSystemClass  writing_system_class;
 
     FT_Size_Metrics*  size_metrics = &face->size->internal->autohint_metrics;
@@ -106,93 +109,159 @@
 
     FT_Matrix  scale_down_matrix = { 0x10000L, 0, 0, 0x10000L };
 
+    /* the darkening amounts to apply to the outline (26.6) */
+    FT_Fixed  darken_x = 0;
+    FT_Fixed  darken_y = 0;
 
-    /* Skip stem darkening for broken fonts. */
+    /* the darkening amount in font units (16.16), for the scale-down */
+    FT_Fixed  darken_by_font_units_y = 0;
+
+    /* the emboldening amount in font units (16.16), for the scale-down */
+    FT_Fixed  embolden_by_font_units = 0;
+
+    /* the emboldening strengths, in font units (see below) */
+    FT_Fixed  embolden_x = 0;
+    FT_Fixed  embolden_y = 0;
+
+
+    /* Skip emboldening for broken fonts. */
     if ( !face->units_per_EM )
     {
       error = FT_ERR( Corrupted_Font_Header );
       goto Exit;
     }
 
+    if ( do_darkening )
+    {
+      /*
+       * We depend on the writing system (script analyzers) to supply
+       * standard widths for the script of the glyph we are looking at.  If
+       * it can't deliver, stem darkening is disabled.
+       */
+      writing_system_class =
+        af_writing_system_classes[style_metrics->style_class->writing_system];
+
+      if ( writing_system_class->style_metrics_getstdw )
+        writing_system_class->style_metrics_getstdw( style_metrics,
+                                                     &stdHW,
+                                                     &stdVW );
+      else
+      {
+        error = FT_ERR( Unimplemented_Feature );
+        goto Exit;
+      }
+
+      if ( size_changed                                               ||
+           ( stdVW > 0 && stdVW != globals->standard_vertical_width ) )
+      {
+        FT_Fixed  darken_by_font_units_x, darken_x_tmp;
+
+
+        darken_by_font_units_x =
+           af_loader_compute_darkening( loader,
+                                        face,
+                                        stdVW ) ;
+        darken_x_tmp = FT_MulFix( darken_by_font_units_x,
+                                  size_metrics->x_scale );
+
+        globals->standard_vertical_width = stdVW;
+        globals->stem_darkening_for_ppem = size_metrics->x_ppem;
+        globals->darken_x                = af_fixedToInt( darken_x_tmp );
+      }
+
+      if ( size_changed                                                 ||
+           ( stdHW > 0 && stdHW != globals->standard_horizontal_width ) )
+      {
+        FT_Fixed  darken_y_tmp;
+
+
+        darken_by_font_units_y =
+           af_loader_compute_darkening( loader,
+                                        face,
+                                        stdHW ) ;
+        darken_y_tmp = FT_MulFix( darken_by_font_units_y,
+                                  size_metrics->y_scale );
+
+        globals->standard_horizontal_width = stdHW;
+        globals->stem_darkening_for_ppem   = size_metrics->x_ppem;
+        globals->darken_y                  = af_fixedToInt( darken_y_tmp );
+      }
+
+      darken_x = globals->darken_x;
+      darken_y = globals->darken_y;
+    }
+
     /*
-     * We depend on the writing system (script analyzers) to supply
-     * standard widths for the script of the glyph we are looking at.  If
-     * it can't deliver, stem darkening is disabled.
+     * Size-dependent emboldening: the `emboldening_parameters'
+     * module property defines a curve that maps the glyph size (in thousandths
+     * of pixels) to the amount by which the outline should be emboldened (also
+     * in thousandths of pixels).  It is computed fresh for each glyph since it
+     * only depends on the current pixel size.
      */
-    writing_system_class =
-      af_writing_system_classes[style_metrics->style_class->writing_system];
-
-    if ( writing_system_class->style_metrics_getstdw )
-      writing_system_class->style_metrics_getstdw( style_metrics,
-                                                   &stdHW,
-                                                   &stdVW );
-    else
+    if ( module->emboldening )
     {
-      error = FT_ERR( Unimplemented_Feature );
-      goto Exit;
-    }
-
-    if ( size_changed                                               ||
-         ( stdVW > 0 && stdVW != globals->standard_vertical_width ) )
-    {
-      FT_Fixed  darken_by_font_units_x, darken_x;
+      FT_Int  ppem = (FT_Int)size_metrics->x_ppem;
+      FT_Int  amount;
 
 
-      darken_by_font_units_x =
-         af_loader_compute_darkening( loader,
-                                      face,
-                                      stdVW ) ;
-      darken_x = FT_MulFix( darken_by_font_units_x,
-                            size_metrics->x_scale );
+      if ( ppem < 1 )
+        ppem = 1;
 
-      globals->standard_vertical_width = stdVW;
-      globals->stem_darkening_for_ppem = size_metrics->x_ppem;
-      globals->darken_x                = af_fixedToInt( darken_x );
-    }
-
-    if ( size_changed                                                 ||
-         ( stdHW > 0 && stdHW != globals->standard_horizontal_width ) )
-    {
-      FT_Fixed  darken_by_font_units_y, darken_y;
-
-
-      darken_by_font_units_y =
-         af_loader_compute_darkening( loader,
-                                      face,
-                                      stdHW ) ;
-      darken_y = FT_MulFix( darken_by_font_units_y,
-                            size_metrics->y_scale );
-
-      globals->standard_horizontal_width = stdHW;
-      globals->stem_darkening_for_ppem   = size_metrics->x_ppem;
-      globals->darken_y                  = af_fixedToInt( darken_y );
+      amount = ps_embolden_curve( module->embolden_params, ppem * 1000 );
 
       /*
-       * Scale outlines down on the Y-axis to keep them inside their blue
-       * zones.  The stronger the emboldening, the stronger the downscaling
-       * (plus heuristical padding to prevent outlines still falling out
-       * their zones due to rounding).
-       *
-       * Reason: `FT_Outline_Embolden' works by shifting the rightmost
-       * points of stems farther to the right, and topmost points farther
-       * up.  This positions points on the Y-axis outside their
-       * pre-computed blue zones and leads to distortion when applying the
-       * hints in the code further below.  Code outside this emboldening
-       * block doesn't know we are presenting it with modified outlines the
-       * analyzer didn't see!
-       *
-       * An unfortunate side effect of downscaling is that the emboldening
-       * effect is slightly decreased.  The loss becomes more pronounced
-       * versus the CFF driver at smaller sizes, e.g., at 9ppem and below.
+       * The outline in the slot is still in font units at this point (the
+       * recursive `FT_Load_Glyph' above uses FT_LOAD_NO_SCALE), and one
+       * FT_Pos unit there equals one font unit.  To obtain a final
+       * emboldening of `amount' thousandths of a pixel -- exactly like
+       * the PS drivers do -- the amount must therefore be expressed in
+       * font units, i.e., multiplied by upem/ppem.  The autohinter later
+       * scales the outline to pixels using the TrueType driver's x_scale
+       * (which equals ppem*64*65536/upem in 16.16), reintroducing the
+       * ppem/upem factor; the two conversions cancel, so the final
+       * emboldening is independent of both ppem and upem.
        */
+      embolden_x = embolden_y =
+        FT_MulDiv( amount, (FT_Fixed)face->units_per_EM, ppem * 1000 );
+
+      /* convert the amount to 16.16 font units for the scale-down below */
+      embolden_by_font_units = FT_MulDiv( amount, em_size, ppem * 1000 );
+    }
+
+    /*
+     * Scale outlines down on the Y-axis to keep them inside their blue
+     * zones.  The stronger the emboldening, the stronger the downscaling
+     * (plus heuristical padding to prevent outlines still falling out
+     * their zones due to rounding).
+     *
+     * Reason: `FT_Outline_Embolden' works by shifting the rightmost
+     * points of stems farther to the right, and topmost points farther
+     * up.  This positions points on the Y-axis outside their
+     * pre-computed blue zones and leads to distortion when applying the
+     * hints in the code further below.  Code outside this emboldening
+     * block doesn't know we are presenting it with modified outlines the
+     * analyzer didn't see!
+     *
+     * An unfortunate side effect of downscaling is that the emboldening
+     * effect is slightly decreased.  The loss becomes more pronounced
+     * versus the CFF driver at smaller sizes, e.g., at 9ppem and below.
+     */
+    if ( ( do_darkening &&
+           ( size_changed                                          ||
+             ( stdHW > 0 &&
+               stdHW != globals->standard_horizontal_width ) ) )    ||
+         module->emboldening )
+    {
       globals->scale_down_factor =
-        FT_DivFix( em_size - ( darken_by_font_units_y + af_intToFixed( 8 ) ),
+        FT_DivFix( em_size - ( darken_by_font_units_y +
+                               embolden_by_font_units +
+                               af_intToFixed( 8 ) ),
                    em_size );
     }
 
     FT_Outline_EmboldenXY( &slot->outline,
-                           globals->darken_x,
-                           globals->darken_y );
+                           darken_x + embolden_x,
+                           darken_y + embolden_y );
 
     scale_down_matrix.yy = globals->scale_down_factor;
     FT_Outline_Transform( &slot->outline, &scale_down_matrix );
@@ -225,6 +294,7 @@
     FT_UInt                style_options = AF_STYLE_NONE_DFLT;
     AF_StyleClass          style_class;
     AF_WritingSystemClass  writing_system_class;
+    FT_Bool                do_darkening;
 
 
     FT_ZERO( &scaler );
@@ -362,12 +432,20 @@
      *
      */
 
-    /* stem darkening only works well in `light' mode */
-    if ( scaler.render_mode == FT_RENDER_MODE_LIGHT    &&
-         ( !face->internal->no_stem_darkening        ||
-           ( face->internal->no_stem_darkening < 0 &&
-             !module->no_stem_darkening            ) ) )
-      af_loader_embolden_glyph_in_slot( loader, face, style_metrics );
+    /*
+     * Stem darkening only works well in `light' mode; size-dependent
+     * emboldening works in all render modes.
+     */
+    do_darkening = ( scaler.render_mode == FT_RENDER_MODE_LIGHT &&
+                     ( !face->internal->no_stem_darkening        ||
+                       ( face->internal->no_stem_darkening < 0 &&
+                         !module->no_stem_darkening            ) ) );
+
+    if ( do_darkening || module->emboldening )
+      af_loader_embolden_glyph_in_slot( loader,
+                                        face,
+                                        style_metrics,
+                                        do_darkening );
 
     loader->transformed = slot_internal->glyph_transformed;
     if ( loader->transformed )

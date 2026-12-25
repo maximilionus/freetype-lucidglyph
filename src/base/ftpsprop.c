@@ -34,6 +34,51 @@
 #define FT_COMPONENT  psprops
 
 
+  /*
+   * Evaluate the emboldening amount curve.
+   *
+   * `params' holds eight integers `x1,y1,x2,y2,x3,y3,x4,y4' with
+   * x1 <= x2 <= x3 <= x4 (checked by the property setters).  The x-axis
+   * is the glyph size in thousandths of pixels, the y-axis is the
+   * emboldening amount in thousandths of pixels.  The curve is evaluated
+   * by piecewise linear interpolation between the control points; values
+   * of `x' outside the control point range are clamped to the end points.
+   */
+  FT_BASE_DEF( FT_Int )
+  ps_embolden_curve( const FT_Int*  params,
+                     FT_Int          x )
+  {
+    FT_Int  x1 = params[0];
+    FT_Int  y1 = params[1];
+    FT_Int  x2 = params[2];
+    FT_Int  y2 = params[3];
+    FT_Int  x3 = params[4];
+    FT_Int  y3 = params[5];
+    FT_Int  x4 = params[6];
+    FT_Int  y4 = params[7];
+
+
+    if ( x <= x1 )
+      return y1;
+
+    if ( x >= x4 )
+      return y4;
+
+    /*
+     * Because of the clamping above, we have x1 < x < x2 in the first
+     * segment, x2 < x < x3 in the second one, and x3 < x < x4 in the
+     * last one, so all segment widths are strictly positive when used.
+     */
+    if ( x < x2 )
+      return y1 + FT_MulDiv( x - x1, y2 - y1, x2 - x1 );
+
+    if ( x < x3 )
+      return y2 + FT_MulDiv( x - x2, y3 - y2, x3 - x2 );
+
+    return y3 + FT_MulDiv( x - x3, y4 - y3, x4 - x3 );
+  }
+
+
   FT_BASE_CALLBACK_DEF( FT_Error )
   ps_property_set( FT_Module    module,         /* PS_Driver */
                    const char*  property_name,
@@ -195,6 +240,92 @@
       return error;
     }
 
+    else if ( !ft_strcmp( property_name, "emboldening" ) )
+    {
+#ifdef FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES
+      if ( value_is_string )
+      {
+        const char*  s = (const char*)value;
+        long         n = ft_strtol( s, NULL, 10 );
+
+
+        driver->emboldening = n ? TRUE : FALSE;
+      }
+      else
+#endif
+      {
+        FT_Bool*  emboldening = (FT_Bool*)value;
+
+
+        driver->emboldening = *emboldening;
+      }
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening_parameters" ) )
+    {
+      FT_Int*  embolden_params;
+      FT_Int   x1, y1, x2, y2, x3, y3, x4, y4;
+
+#ifdef FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES
+      FT_Int   bp[8];
+
+
+      if ( value_is_string )
+      {
+        const char*  s = (const char*)value;
+        char*        e;
+        int          i;
+
+
+        /* eight comma-separated numbers */
+        for ( i = 0; i < 7; i++ )
+        {
+          bp[i] = (FT_Int)ft_strtol( s, &e, 10 );
+          if ( *e != ',' || s == e )
+            return FT_THROW( Invalid_Argument );
+
+          s = e + 1;
+        }
+
+        bp[7] = (FT_Int)ft_strtol( s, &e, 10 );
+        if ( !( *e == '\0' || *e == ' ' ) || s == e )
+          return FT_THROW( Invalid_Argument );
+
+        embolden_params = bp;
+      }
+      else
+#endif
+        embolden_params = (FT_Int*)value;
+
+      x1 = embolden_params[0];
+      y1 = embolden_params[1];
+      x2 = embolden_params[2];
+      y2 = embolden_params[3];
+      x3 = embolden_params[4];
+      y3 = embolden_params[5];
+      x4 = embolden_params[6];
+      y4 = embolden_params[7];
+
+      /* unlike `darkening-parameters', there is no cap on the y-values */
+      if ( x1 < 0   || x2 < 0   || x3 < 0   || x4 < 0   ||
+           y1 < 0   || y2 < 0   || y3 < 0   || y4 < 0   ||
+           x1 > x2  || x2 > x3  || x3 > x4               )
+        return FT_THROW( Invalid_Argument );
+
+      driver->embolden_params[0] = x1;
+      driver->embolden_params[1] = y1;
+      driver->embolden_params[2] = x2;
+      driver->embolden_params[3] = y2;
+      driver->embolden_params[4] = x3;
+      driver->embolden_params[5] = y3;
+      driver->embolden_params[6] = x4;
+      driver->embolden_params[7] = y4;
+
+      return error;
+    }
+
     else if ( !ft_strcmp( property_name, "random-seed" ) )
     {
       FT_Int32  random_seed;
@@ -271,6 +402,35 @@
 
 
       *val = no_stem_darkening;
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening" ) )
+    {
+      FT_Bool   emboldening = driver->emboldening;
+      FT_Bool*  val         = (FT_Bool*)value;
+
+
+      *val = emboldening;
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening_parameters" ) )
+    {
+      FT_Int*  embolden_params = driver->embolden_params;
+      FT_Int*  val             = (FT_Int*)value;
+
+
+      val[0] = embolden_params[0];
+      val[1] = embolden_params[1];
+      val[2] = embolden_params[2];
+      val[3] = embolden_params[3];
+      val[4] = embolden_params[4];
+      val[5] = embolden_params[5];
+      val[6] = embolden_params[6];
+      val[7] = embolden_params[7];
 
       return error;
     }
