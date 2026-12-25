@@ -20,6 +20,7 @@
 #include <freetype/internal/ftstream.h>
 #include <freetype/internal/sfnt.h>
 #include <freetype/internal/ftcalc.h>
+#include <freetype/internal/ftpsprop.h>
 #include <freetype/internal/psaux.h>
 #include <freetype/ftoutln.h>
 #include <freetype/ftdriver.h>
@@ -824,6 +825,33 @@
           /* Then scale the metrics */
           metrics->horiAdvance = FT_MulFix( metrics->horiAdvance, x_scale );
           metrics->vertAdvance = FT_MulFix( metrics->vertAdvance, y_scale );
+        }
+
+        /*
+         * Apply size-dependent emboldening if enabled
+         * through the `emboldening' module property.  The
+         * `emboldening_parameters' property defines a curve that maps
+         * the glyph size (in thousandths of pixels) to the amount by
+         * which the outline should be emboldened (also in thousandths
+         * of pixels).
+         */
+        if ( scaled && ((PS_Driver)FT_FACE_DRIVER( glyph->root.face ))
+                         ->emboldening )
+        {
+          PS_Driver  driver = (PS_Driver)FT_FACE_DRIVER( glyph->root.face );
+          FT_Int     ppem   = (FT_Int)size->root.metrics.x_ppem;
+          FT_Int     amount;
+
+
+          if ( ppem < 1 )
+            ppem = 1;
+
+          amount = ps_embolden_curve( driver->embolden_params,
+                                      ppem * 1000 );
+
+          FT_Outline_EmboldenXY( &glyph->root.outline,
+                                 FT_MulDiv( amount, 64, 1000 ),
+                                 FT_MulDiv( amount, 64, 1000 ) );
         }
 
         /* compute the other metrics */

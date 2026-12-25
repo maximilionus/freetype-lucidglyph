@@ -559,6 +559,115 @@ FT_BEGIN_HEADER
   /**************************************************************************
    *
    * @property:
+   *   emboldening
+   *
+   * @description:
+   *   If set to TRUE, size-dependent font emboldening is
+   *   enabled for the corresponding font driver.  Emboldening is switched
+   *   off by default for all drivers.
+   *
+   *   While stem darkening (see @no-stem-darkening) reacts to the width of
+   *   individual stems, emboldening shifts every contour point of a glyph
+   *   along its outline normal by a fixed amount that depends only on the
+   *   current pixel size of the glyph.  Small text thus gets slightly
+   *   thicker, mimicking the behaviour of some platform font rasterizers,
+   *   which embolden glyphs below a certain size to improve readability.
+   *
+   *   The amount of emboldening is controlled by the
+   *   `emboldening_parameters` property (see below).
+   *
+   *   Note that emboldening is never applied if @FT_LOAD_NO_SCALE is set.
+   *   For the auto-hinter it works in all render modes; for the CFF,
+   *   Type~1, and CID drivers it works on the final (scaled) outline.
+   *
+   * @note:
+   *   This property can be used with @FT_Property_Get also.
+   *
+   *   This property can be set via the `FREETYPE_PROPERTIES` environment
+   *   variable (using values 1 and 0 for 'on' and 'off', respectively).
+   *   The module names are `autofitter`, `cff`, `type1`, and `t1cid`.
+   *
+   * @example:
+   *   ```
+   *     FT_Library  library;
+   *     FT_Bool     emboldening = TRUE;
+   *
+   *
+   *     FT_Init_FreeType( &library );
+   *
+   *     FT_Property_Set( library, "autofitter", "emboldening",
+   *                                       &emboldening );
+   *   ```
+   *
+   * @since:
+   *   2.15.1
+   *
+   */
+
+
+  /**************************************************************************
+   *
+   * @property:
+   *   emboldening_parameters
+   *
+   * @description:
+   *   This property defines the size-dependent emboldening curve used when
+   *   the `emboldening` property is enabled.  It takes eight comma-
+   *   separated integers `x1,y1,x2,y2,x3,y3,x4,y4` that describe four
+   *   control points; the curve is piecewise linear through those points,
+   *   with values outside the control point range clamped to the end
+   *   points.
+   *
+   *   The x~values give the glyph size in 1000th of pixels (so x=8000
+   *   corresponds to 8ppem), the y~values the emboldening amount, also in
+   *   1000th of pixels (so y=500 corresponds to half a pixel).  All
+   *   coordinate values must be positive; the x~values must be monotonically
+   *   increasing.  Unlike `darkening-parameters', there is no upper limit
+   *   for the y~values and no requirement that they decrease monotonically.
+   *
+   *   At configuration time, the default control points can be set with the
+   *   macros `EMBOLDENING_CONFIG_OPTION_PARAMETER_X{1,2,3,4}` and
+   *   `EMBOLDENING_CONFIG_OPTION_PARAMETER_Y{1,2,3,4}` in file `ftoption.h`;
+   *   the CFF, Type~1, CID, and auto-hinter drivers share these values.  At
+   *   runtime, the control points can be changed using the
+   *   `emboldening_parameters` property.
+   *
+   * @note:
+   *   This property can be used with @FT_Property_Get also.
+   *
+   *   This property can be set via the `FREETYPE_PROPERTIES` environment
+   *   variable, using eight comma-separated integers without spaces.  Here
+   *   is an example using `\` to break the line for readability.
+   *
+   *   ```
+   *     FREETYPE_PROPERTIES=\
+   *     autofitter:emboldening_parameters=4000,1000,8000,500,16000,250,32000,0
+   *   ```
+   *
+   * @example:
+   *   ```
+   *     FT_Library  library;
+   *     FT_Int      embolden_params[8] = {  4000, 1000,   // x1, y1
+   *                                          8000,  500,   // x2, y2
+   *                                         16000,  250,   // x3, y3
+   *                                         32000,    0 }; // x4, y4
+   *
+   *
+   *     FT_Init_FreeType( &library );
+   *
+   *     FT_Property_Set( library, "autofitter",
+   *                               "emboldening_parameters", embolden_params );
+   *   ```
+   *
+   * @since:
+   *   2.15.1
+   *
+   */
+
+
+  /**************************************************************************
+   *
+   * @property:
    *   random-seed
    *
    * @description:

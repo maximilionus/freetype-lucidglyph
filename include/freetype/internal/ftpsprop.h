@@ -37,6 +37,16 @@ FT_BEGIN_HEADER
                    const char*  property_name,
                    void*        value );
 
+  /*
+   * Evaluate the emboldening amount curve (given by eight parameters
+   * `x1,y1,x2,y2,x3,y3,x4,y4') at the horizontal position `x' using
+   * piecewise-linear interpolation between the control points; values
+   * outside the control point range are clamped to the end points.
+   */
+  FT_BASE( FT_Int )
+  ps_embolden_curve( const FT_Int*  params,
+                     FT_Int          x );
+
 
 FT_END_HEADER
 

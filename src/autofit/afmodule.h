@@ -40,6 +40,8 @@ FT_BEGIN_HEADER
     AF_Script     default_script;
     FT_Bool       no_stem_darkening;
     FT_Int        darken_params[8];
+    FT_Bool       emboldening;
+    FT_Int        embolden_params[8];
 
 #if defined( FT_CONFIG_OPTION_USE_HARFBUZZ )         && \
     defined( FT_CONFIG_OPTION_USE_HARFBUZZ_DYNAMIC )
