@@ -1378,21 +1378,28 @@
   FT_LOCAL_DEF( FT_Error )
   tt_driver_init( FT_Module  ttdriver )     /* TT_Driver */
   {
+    TT_Driver  driver = (TT_Driver)ttdriver;
+
 
 #ifdef TT_USE_BYTECODE_INTERPRETER
-
-    TT_Driver  driver = (TT_Driver)ttdriver;
 
     driver->interpreter_version = TT_INTERPRETER_VERSION_35;
 #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
     driver->interpreter_version = TT_INTERPRETER_VERSION_40;
 #endif
 
-#else /* !TT_USE_BYTECODE_INTERPRETER */
+#endif /* TT_USE_BYTECODE_INTERPRETER */
 
-    FT_UNUSED( ttdriver );
+    driver->emboldening = FALSE;
 
-#endif /* !TT_USE_BYTECODE_INTERPRETER */
+    driver->embolden_params[0] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X1;
+    driver->embolden_params[1] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y1;
+    driver->embolden_params[2] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X2;
+    driver->embolden_params[3] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y2;
+    driver->embolden_params[4] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X3;
+    driver->embolden_params[5] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y3;
+    driver->embolden_params[6] = EMBOLDENING_CONFIG_OPTION_PARAMETER_X4;
+    driver->embolden_params[7] = EMBOLDENING_CONFIG_OPTION_PARAMETER_Y4;
 
     return FT_Err_Ok;
   }

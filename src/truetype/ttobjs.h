@@ -248,6 +248,9 @@ FT_BEGIN_HEADER
 
     FT_UInt  interpreter_version;
 
+    FT_Bool  emboldening;
+    FT_Int   embolden_params[8];
+
   } TT_DriverRec;
 
 
