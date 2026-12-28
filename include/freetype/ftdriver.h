@@ -578,14 +578,26 @@ FT_BEGIN_HEADER
    *
    *   Note that emboldening is never applied if @FT_LOAD_NO_SCALE is set.
    *   For the auto-hinter it works in all render modes; for the CFF,
-   *   Type~1, and CID drivers it works on the final (scaled) outline.
+   *   Type~1, and CID drivers, and for the native TrueType engine it works
+   *   on the final (scaled) outline, no matter whether the glyph is
+   *   hinted by the font's own instructions or not.
+   *
+   *   TrueType fonts can be rendered either by the auto-hinter (if
+   *   @FT_LOAD_FORCE_AUTOHINT is used, or if the hinting mode is
+   *   @FT_RENDER_MODE_LIGHT, or if the font contains no hinting
+   *   instructions at all) or by the native TrueType engine (which is
+   *   used for all other load flags).  The `autofitter' and `truetype'
+   *   module properties control emboldening for the respective engine,
+   *   so both must be enabled to embolden TrueType fonts in all render
+   *   modes.
    *
    * @note:
    *   This property can be used with @FT_Property_Get also.
    *
    *   This property can be set via the `FREETYPE_PROPERTIES` environment
    *   variable (using values 1 and 0 for 'on' and 'off', respectively).
-   *   The module names are `autofitter`, `cff`, `type1`, and `t1cid`.
+   *   The module names are `autofitter`, `cff`, `type1`, `t1cid`, and
+   *   `truetype`.
    *
    * @example:
    *   ```
@@ -628,8 +640,8 @@ FT_BEGIN_HEADER
    *   At configuration time, the default control points can be set with the
    *   macros `EMBOLDENING_CONFIG_OPTION_PARAMETER_X{1,2,3,4}` and
    *   `EMBOLDENING_CONFIG_OPTION_PARAMETER_Y{1,2,3,4}` in file `ftoption.h`;
-   *   the CFF, Type~1, CID, and auto-hinter drivers share these values.  At
-   *   runtime, the control points can be changed using the
+   *   the CFF, Type~1, CID, TrueType, and auto-hinter drivers share these
+   *   values.  At runtime, the control points can be changed using the
    *   `emboldening_parameters` property.
    *
    * @note:

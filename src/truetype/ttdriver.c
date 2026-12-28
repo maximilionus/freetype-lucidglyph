@@ -17,9 +17,11 @@
 
 
 #include <freetype/internal/ftdebug.h>
+#include <freetype/internal/ftpsprop.h>
 #include <freetype/internal/ftstream.h>
 #include <freetype/internal/sfnt.h>
 #include <freetype/internal/services/svfntfmt.h>
+#include <freetype/ftoutln.h>
 
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
 #include <freetype/ftmm.h>
@@ -121,6 +123,92 @@
       return error;
     }
 
+    else if ( !ft_strcmp( property_name, "emboldening" ) )
+    {
+#ifdef FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES
+      if ( value_is_string )
+      {
+        const char*  s = (const char*)value;
+        long         n = ft_strtol( s, NULL, 10 );
+
+
+        driver->emboldening = n ? TRUE : FALSE;
+      }
+      else
+#endif
+      {
+        FT_Bool*  emboldening = (FT_Bool*)value;
+
+
+        driver->emboldening = *emboldening;
+      }
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening_parameters" ) )
+    {
+      FT_Int*  embolden_params;
+      FT_Int   x1, y1, x2, y2, x3, y3, x4, y4;
+
+#ifdef FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES
+      FT_Int   bp[8];
+
+
+      if ( value_is_string )
+      {
+        const char*  s = (const char*)value;
+        char*        e;
+        int          i;
+
+
+        /* eight comma-separated numbers */
+        for ( i = 0; i < 7; i++ )
+        {
+          bp[i] = (FT_Int)ft_strtol( s, &e, 10 );
+          if ( *e != ',' || s == e )
+            return FT_THROW( Invalid_Argument );
+
+          s = e + 1;
+        }
+
+        bp[7] = (FT_Int)ft_strtol( s, &e, 10 );
+        if ( !( *e == '\0' || *e == ' ' ) || s == e )
+          return FT_THROW( Invalid_Argument );
+
+        embolden_params = bp;
+      }
+      else
+#endif
+        embolden_params = (FT_Int*)value;
+
+      x1 = embolden_params[0];
+      y1 = embolden_params[1];
+      x2 = embolden_params[2];
+      y2 = embolden_params[3];
+      x3 = embolden_params[4];
+      y3 = embolden_params[5];
+      x4 = embolden_params[6];
+      y4 = embolden_params[7];
+
+      /* unlike `darkening-parameters', there is no cap on the y-values */
+      if ( x1 < 0   || x2 < 0   || x3 < 0   || x4 < 0   ||
+           y1 < 0   || y2 < 0   || y3 < 0   || y4 < 0   ||
+           x1 > x2  || x2 > x3  || x3 > x4               )
+        return FT_THROW( Invalid_Argument );
+
+      driver->embolden_params[0] = x1;
+      driver->embolden_params[1] = y1;
+      driver->embolden_params[2] = x2;
+      driver->embolden_params[3] = y2;
+      driver->embolden_params[4] = x3;
+      driver->embolden_params[5] = y3;
+      driver->embolden_params[6] = x4;
+      driver->embolden_params[7] = y4;
+
+      return error;
+    }
+
     FT_TRACE2(( "tt_property_set: missing property `%s'\n",
                 property_name ));
     return FT_THROW( Missing_Property );
@@ -144,6 +232,34 @@
 
 
       *val = interpreter_version;
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening" ) )
+    {
+      FT_Bool*  val = (FT_Bool*)value;
+
+
+      *val = driver->emboldening;
+
+      return error;
+    }
+
+    else if ( !ft_strcmp( property_name, "emboldening_parameters" ) )
+    {
+      FT_Int*  embolden_params = driver->embolden_params;
+      FT_Int*  val             = (FT_Int*)value;
+
+
+      val[0] = embolden_params[0];
+      val[1] = embolden_params[1];
+      val[2] = embolden_params[2];
+      val[3] = embolden_params[3];
+      val[4] = embolden_params[4];
+      val[5] = embolden_params[5];
+      val[6] = embolden_params[6];
+      val[7] = embolden_params[7];
 
       return error;
     }
@@ -532,6 +648,38 @@
 
     /* now fill in the glyph slot with outline/bitmap/layered */
     error = TT_Load_Glyph( ttsize, ttslot, glyph_index, load_flags );
+
+    /*
+     * Apply size-dependent emboldening if enabled through the
+     * `emboldening' module property.  The `emboldening_parameters'
+     * property defines a curve that maps the glyph size (in thousandths
+     * of pixels) to the amount by which the outline should be emboldened
+     * (also in thousandths of pixels).  The emboldening is applied to
+     * the final (scaled) outline, no matter whether the glyph was
+     * hinted or not; it is never applied if FT_LOAD_NO_SCALE is set.
+     */
+    if ( !error                                     &&
+         slot->format == FT_GLYPH_FORMAT_OUTLINE    &&
+         ( load_flags & FT_LOAD_NO_SCALE ) == 0     )
+    {
+      TT_Driver  driver = (TT_Driver)FT_FACE_DRIVER( face );
+      FT_Int     ppem   = (FT_Int)size->metrics.x_ppem;
+      FT_Int     amount;
+
+
+      if ( driver->emboldening )
+      {
+        if ( ppem < 1 )
+          ppem = 1;
+
+        amount = ps_embolden_curve( driver->embolden_params,
+                                    ppem * 1000 );
+
+        FT_Outline_EmboldenXY( &slot->outline,
+                               FT_MulDiv( amount, 64, 1000 ),
+                               FT_MulDiv( amount, 64, 1000 ) );
+      }
+    }
 
     /* force drop-out mode to 2 - irrelevant now */
     /* slot->outline.dropout_mode = 2; */
